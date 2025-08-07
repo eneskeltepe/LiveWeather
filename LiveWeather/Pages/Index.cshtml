@@ -1,0 +1,676 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Canlı Hava Durumu";
+}
+
+<div class="container-fluid">
+    <!-- Başlık ve Arama -->
+    <div class="row mb-4">
+        <div class="col-12 text-center">
+            <h1 class="display-4 mb-4">
+                <i class="fas fa-cloud-sun text-warning"></i>
+                Canlı Hava Durumu
+            </h1>
+            
+            <form method="post" class="d-flex justify-content-center mb-3">
+                <div class="input-group" style="max-width: 400px;">
+                    <input type="text" class="form-control" asp-for="SearchCity" placeholder="Şehir adı girin..." required>
+                    <button class="btn btn-primary" type="submit">
+                        <i class="fas fa-search"></i> Ara
+                    </button>
+                </div>
+                @Html.AntiForgeryToken()
+            </form>
+            
+            <button class="btn btn-outline-primary" onclick="getCurrentLocation()">
+                <i class="fas fa-map-marker-alt"></i> Konumumu Kullan
+            </button>
+        </div>
+    </div>
+
+    <!-- Konum İzni Uyarısı -->
+    <div id="locationPermissionAlert" class="row mb-4" style="display: none;">
+        <div class="col-12">
+            <div class="alert alert-info alert-dismissible fade show" role="alert">
+                <i class="fas fa-map-marker-alt"></i>
+                <strong>Konum Hizmetleri</strong>
+                <p class="mb-2">Daha iyi bir deneyim için konumunuza erişmemize izin verin. Bu sayede bulunduğunuz yerin hava durumunu otomatik olarak gösterebiliriz.</p>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-success btn-sm" onclick="requestLocationPermission()">
+                        <i class="fas fa-check"></i> İzin Ver
+                    </button>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="dismissLocationAlert()">
+                        <i class="fas fa-times"></i> Şimdi Değil
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Konum Reddedildi Uyarısı -->
+    <div id="locationDeniedAlert" class="row mb-4" style="display: none;">
+        <div class="col-12">
+            <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                <i class="fas fa-exclamation-triangle"></i>
+                <strong>Konum İzni Reddedildi</strong>
+                <p class="mb-2">Konumunuza erişim reddedildi. Tarayıcı ayarlarından konum iznini açabilir veya manuel olarak şehir arayabilirsiniz.</p>
+                <button class="btn btn-outline-warning btn-sm" onclick="showLocationHelp()">
+                    <i class="fas fa-question-circle"></i> Nasıl İzin Veririm?
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hata Mesajı -->
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    @Model.ErrorMessage
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Loading State -->
+    <div id="loadingState" class="row mb-4" style="display: none;">
+        <div class="col-12 text-center">
+            <div class="alert alert-primary" role="alert">
+                <i class="fas fa-spinner fa-spin"></i>
+                <strong>Konumunuz tespit ediliyor...</strong>
+                <p class="mb-0">Lütfen bekleyin, hava durumu bilgileri alınıyor.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ana Hava Durumu Kartı -->
+    @if (Model.WeatherData?.Current != null)
+    {
+        <div class="row mb-5">
+            <div class="col-12">
+                <div class="card weather-main-card shadow-lg border-0">
+                    <div class="card-body p-4">
+                        <div class="row align-items-center">
+                            <div class="col-md-8">
+                                <h2 class="card-title mb-2">
+                                    <i class="fas fa-map-marker-alt text-danger"></i>
+                                    @Model.WeatherData.Current.Location, @Model.WeatherData.Current.Country
+                                </h2>
+                                <div class="weather-temp-display">
+                                    <span class="temperature">@Model.WeatherData.Current.Temperature°C</span>
+                                    <img src="@Model.WeatherData.Current.Icon" alt="@Model.WeatherData.Current.Condition" class="weather-icon">
+                                </div>
+                                <p class="weather-condition mb-2">@Model.WeatherData.Current.Condition</p>
+                                <p class="text-muted mb-0">
+                                    Hissedilen: @Model.WeatherData.Current.FeelsLike°C
+                                </p>
+                                <small class="text-muted">
+                                    Son güncelleme: @Model.WeatherData.Current.LastUpdated.ToString("dd MMMM yyyy HH:mm", new System.Globalization.CultureInfo("tr-TR"))
+                                </small>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="weather-details">
+                                    <div class="detail-item">
+                                        <i class="fas fa-tint text-info"></i>
+                                        <span>Nem: @Model.WeatherData.Current.Humidity%</span>
+                                    </div>
+                                    <div class="detail-item">
+                                        <i class="fas fa-wind text-success"></i>
+                                        <span>Rüzgar: @Model.WeatherData.Current.WindSpeed km/h @Model.WeatherData.Current.WindDirection</span>
+                                    </div>
+                                    <div class="detail-item">
+                                        <i class="fas fa-thermometer-half text-primary"></i>
+                                        <span>Basınç: @Model.WeatherData.Current.Pressure hPa</span>
+                                    </div>
+                                    <div class="detail-item">
+                                        <i class="fas fa-eye text-secondary"></i>
+                                        <span>Görüş: @Model.WeatherData.Current.Visibility km</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ✨ YENİ: UV Index ve Hava Kalitesi Widget'ları -->
+        <div class="row mb-5">
+            @if (Model.WeatherData.UVIndex != null)
+            {
+                <div class="col-md-6 mb-3">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-header bg-white border-0">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-sun text-warning"></i>
+                                UV Endeksi
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="uv-index-circle bg-@Model.WeatherData.UVIndex.UVColor text-white rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 60px; height: 60px;">
+                                    <h4 class="mb-0">@Model.WeatherData.UVIndex.UVIndex</h4>
+                                </div>
+                                <div>
+                                    <h6 class="text-@Model.WeatherData.UVIndex.UVColor mb-1">@Model.WeatherData.UVIndex.UVLevel</h6>
+                                    <p class="text-muted mb-0">@Model.WeatherData.UVIndex.UVDescription</p>
+                                </div>
+                            </div>
+                            <div class="alert alert-@Model.WeatherData.UVIndex.UVColor alert-sm mb-0">
+                                <i class="fas fa-info-circle"></i>
+                                @Model.WeatherData.UVIndex.UVAdvice
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (Model.WeatherData.AirQuality != null)
+            {
+                <div class="col-md-6 mb-3">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-header bg-white border-0">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-lungs text-info"></i>
+                                Hava Kalitesi
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="aqi-circle bg-@Model.WeatherData.AirQuality.AQIColor text-white rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 60px; height: 60px;">
+                                    <h4 class="mb-0">@Model.WeatherData.AirQuality.AQI</h4>
+                                </div>
+                                <div>
+                                    <h6 class="text-@Model.WeatherData.AirQuality.AQIColor mb-1">@Model.WeatherData.AirQuality.AQILevel</h6>
+                                    <p class="text-muted mb-0">@Model.WeatherData.AirQuality.AQIDescription</p>
+                                </div>
+                            </div>
+                            <div class="row text-center">
+                                <div class="col-4">
+                                    <small class="text-muted d-block">PM2.5</small>
+                                    <strong>@Model.WeatherData.AirQuality.PM2_5</strong>
+                                </div>
+                                <div class="col-4">
+                                    <small class="text-muted d-block">PM10</small>
+                                    <strong>@Model.WeatherData.AirQuality.PM10</strong>
+                                </div>
+                                <div class="col-4">
+                                    <small class="text-muted d-block">O₃</small>
+                                    <strong>@Model.WeatherData.AirQuality.O3</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- ✨ YENİ: 24 Saatlik Sıcaklık Grafiği -->
+        @if (Model.WeatherData.HourlyForecast != null && Model.WeatherData.HourlyForecast.Any())
+        {
+            <div class="row mb-5">
+                <div class="col-12">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-white border-0">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-chart-line text-primary"></i>
+                                24 Saatlik Sıcaklık Tahmini
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="temperatureChart" height="100"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- ✨ YENİ: Saatlik Tahmin Tablosu -->
+        @if (Model.WeatherData.HourlyForecast != null && Model.WeatherData.HourlyForecast.Any())
+        {
+            <div class="row mb-5">
+                <div class="col-12">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-white border-0">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-clock text-info"></i>
+                                Saatlik Tahmin
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-borderless">
+                                    <thead>
+                                        <tr class="text-muted">
+                                            <th>Saat</th>
+                                            <th></th>
+                                            <th>Sıcaklık</th>
+                                            <th>Hissedilen</th>
+                                            <th>Nem</th>
+                                            <th>Rüzgar</th>
+                                            <th>Yağış</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var hourly in Model.WeatherData.HourlyForecast.Take(8))
+                                        {
+                                            <tr>
+                                                <td><strong>@hourly.DateTime.ToString("HH:mm")</strong></td>
+                                                <td>
+                                                    <img src="@hourly.Icon" alt="@hourly.Condition" style="width: 32px; height: 32px;">
+                                                </td>
+                                                <td><strong>@hourly.Temperature°C</strong></td>
+                                                <td class="text-muted">@hourly.FeelsLike°C</td>
+                                                <td class="text-info">@hourly.Humidity%</td>
+                                                <td class="text-success">@hourly.WindSpeed km/h</td>
+                                                <td>
+                                                    @if (hourly.ChanceOfRain > 0)
+                                                    {
+                                                        <span class="badge bg-primary">@hourly.ChanceOfRain%</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="text-muted">-</span>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- 5 Günlük Tahmin -->
+        @if (Model.WeatherData.Forecast != null && Model.WeatherData.Forecast.Any())
+        {
+            <div class="row">
+                <div class="col-12">
+                    <h3 class="mb-4">
+                        <i class="fas fa-calendar-alt text-primary"></i>
+                        5 Günlük Tahmin
+                    </h3>
+                    <div class="row">
+                        @foreach (var forecast in Model.WeatherData.Forecast)
+                        {
+                            <div class="col-md-2 col-sm-4 col-6 mb-3">
+                                <div class="card forecast-card h-100 border-0 shadow-sm">
+                                    <div class="card-body text-center p-3">
+                                        <h6 class="card-title mb-2">
+                                            @forecast.Date.ToString("dd MMM", new System.Globalization.CultureInfo("tr-TR"))
+                                        </h6>
+                                        <img src="@forecast.Icon" alt="@forecast.Condition" class="forecast-icon mb-2">
+                                        <div class="forecast-temps">
+                                            <span class="max-temp">@forecast.MaxTemp°</span>
+                                            <span class="min-temp">@forecast.MinTemp°</span>
+                                        </div>
+                                        <small class="text-muted d-block">@forecast.Condition</small>
+                                        @if (forecast.ChanceOfRain > 30)
+                                        {
+                                            <small class="rain-chance">
+                                                <i class="fas fa-cloud-rain text-info"></i>
+                                                @forecast.ChanceOfRain%
+                                            </small>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    }
+    else if (string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="row">
+            <div class="col-12 text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Yükleniyor...</span>
+                </div>
+                <p class="mt-3">Hava durumu verileri yükleniyor...</p>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        // ✨ YENİ: Sıcaklık grafiği oluştur
+        @if (Model.WeatherData?.HourlyForecast != null && Model.WeatherData.HourlyForecast.Any())
+        {
+            <text>
+            document.addEventListener('DOMContentLoaded', function() {
+                const ctx = document.getElementById('temperatureChart').getContext('2d');
+                
+                const hourlyData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.WeatherData.HourlyForecast.Select(h => new {
+                    time = h.DateTime.ToString("HH:mm"),
+                    temperature = h.Temperature,
+                    feelsLike = h.FeelsLike,
+                    humidity = h.Humidity,
+                    condition = h.Condition
+                })));
+
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: hourlyData.map(h => h.time),
+                        datasets: [
+                            {
+                                label: 'Sıcaklık',
+                                data: hourlyData.map(h => h.temperature),
+                                borderColor: 'rgb(255, 99, 132)',
+                                backgroundColor: 'rgba(255, 99, 132, 0.1)',
+                                tension: 0.4,
+                                fill: true
+                            },
+                            {
+                                label: 'Hissedilen',
+                                data: hourlyData.map(h => h.feelsLike),
+                                borderColor: 'rgb(54, 162, 235)',
+                                backgroundColor: 'rgba(54, 162, 235, 0.1)',
+                                tension: 0.4,
+                                borderDash: [5, 5]
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top'
+                            },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false,
+                                callbacks: {
+                                    title: function(context) {
+                                        return 'Saat: ' + context[0].label;
+                                    },
+                                    afterBody: function(context) {
+                                        const dataIndex = context[0].dataIndex;
+                                        const condition = hourlyData[dataIndex].condition;
+                                        const humidity = hourlyData[dataIndex].humidity;
+                                        return ['Durum: ' + condition, 'Nem: ' + humidity + '%'];
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: false,
+                                title: {
+                                    display: true,
+                                    text: 'Sıcaklık (°C)'
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Saat'
+                                }
+                            }
+                        },
+                        interaction: {
+                            mode: 'nearest',
+                            axis: 'x',
+                            intersect: false
+                        }
+                    }
+                });
+            });
+            </text>
+        }
+
+        // Sayfa yüklendiğinde otomatik konum tespiti başlat
+        document.addEventListener('DOMContentLoaded', function() {
+            // Eğer sayfa yenilenme sonucu verisi varsa otomatik konum tespiti yapma
+            @if (Model.WeatherData?.Current != null)
+            {
+                <text>console.log('🌍 Weather data already loaded, skipping auto location detection');</text>
+            }
+            else
+            {
+                <text>
+                setTimeout(function() {
+                    checkLocationPermissionAndLoad();
+                }, 500);
+                </text>
+            }
+        });
+
+        function checkLocationPermissionAndLoad() {
+            if (!navigator.geolocation) {
+                console.log('❌ Geolocation not supported');
+                document.getElementById('locationPermissionAlert').style.display = 'block';
+                return;
+            }
+
+            // İlk olarak izin durumunu kontrol et
+            navigator.permissions.query({name: 'geolocation'}).then(function(result) {
+                if (result.state === 'granted') {
+                    console.log('✅ Location permission already granted');
+                    document.getElementById('loadingState').style.display = 'block';
+                    autoGetCurrentLocation();
+                } else if (result.state === 'denied') {
+                    console.log('❌ Location permission denied');
+                    document.getElementById('locationDeniedAlert').style.display = 'block';
+                } else {
+                    console.log('❓ Location permission prompt needed');
+                    document.getElementById('locationPermissionAlert').style.display = 'block';
+                }
+            }).catch(function(error) {
+                // Eski tarayıcılar için fallback
+                console.log('⚠️ Permission API not supported, showing permission request');
+                document.getElementById('locationPermissionAlert').style.display = 'block';
+            });
+        }
+
+        function requestLocationPermission() {
+            document.getElementById('locationPermissionAlert').style.display = 'none';
+            document.getElementById('loadingState').style.display = 'block';
+            autoGetCurrentLocation();
+        }
+
+        function dismissLocationAlert() {
+            document.getElementById('locationPermissionAlert').style.display = 'none';
+            // İstanbul'u varsayılan olarak yükle
+            loadDefaultCity();
+        }
+
+        function loadDefaultCity() {
+            const form = document.createElement('form');
+            form.method = 'post';
+            form.action = '/';
+            
+            const cityInput = document.createElement('input');
+            cityInput.type = 'hidden';
+            cityInput.name = 'SearchCity';
+            cityInput.value = 'Istanbul';
+            
+            const tokenElement = document.querySelector('input[name="__RequestVerificationToken"]');
+            if (tokenElement) {
+                const tokenInput = document.createElement('input');
+                tokenInput.type = 'hidden';
+                tokenInput.name = '__RequestVerificationToken';
+                tokenInput.value = tokenElement.value;
+                form.appendChild(tokenInput);
+            }
+            
+            form.appendChild(cityInput);
+            document.body.appendChild(form);
+            form.submit();
+        }
+
+        function autoGetCurrentLocation() {
+            navigator.geolocation.getCurrentPosition(function(position) {
+                const lat = position.coords.latitude;
+                const lon = position.coords.longitude;
+                
+                console.log('🌍 Auto-detected coordinates:', lat, lon);
+                
+                // Form oluştur ve POST gönder
+                const form = document.createElement('form');
+                form.method = 'post';
+                form.action = '/?handler=LocationWeather';
+                
+                const latValue = lat.toFixed(6);
+                const lonValue = lon.toFixed(6);
+                
+                const latInput = document.createElement('input');
+                latInput.type = 'hidden';
+                latInput.name = 'latitude';
+                latInput.value = latValue;
+                
+                const lonInput = document.createElement('input');
+                lonInput.type = 'hidden';
+                lonInput.name = 'longitude';
+                lonInput.value = lonValue;
+                
+                const tokenElement = document.querySelector('input[name="__RequestVerificationToken"]');
+                if (tokenElement) {
+                    const tokenInput = document.createElement('input');
+                    tokenInput.type = 'hidden';
+                    tokenInput.name = '__RequestVerificationToken';
+                    tokenInput.value = tokenElement.value;
+                    form.appendChild(tokenInput);
+                }
+                
+                form.appendChild(latInput);
+                form.appendChild(lonInput);
+                
+                document.body.appendChild(form);
+                form.submit();
+                
+            }, function(error) {
+                document.getElementById('loadingState').style.display = 'none';
+                
+                if (error.code === error.PERMISSION_DENIED) {
+                    document.getElementById('locationDeniedAlert').style.display = 'block';
+                } else {
+                    document.getElementById('locationPermissionAlert').style.display = 'block';
+                }
+                
+                console.error('❌ Auto geolocation failed:', error);
+            }, {
+                enableHighAccuracy: false, // İlk yükleme için hızlı olsun
+                timeout: 8000,
+                maximumAge: 300000 // 5 dakika cache
+            });
+        }
+
+        function getCurrentLocation() {
+            const button = document.querySelector('[onclick="getCurrentLocation()"]');
+            const originalText = button.innerHTML;
+            
+            // Butonu loading durumuna getir
+            button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Konum Alınıyor...';
+            button.disabled = true;
+            
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    
+                    console.log('🌍 Manual coordinates:', lat, lon);
+                    
+                    // Koordinat geçerliliğini kontrol et
+                    if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+                        console.error('❌ Invalid coordinates:', lat, lon);
+                        button.innerHTML = originalText;
+                        button.disabled = false;
+                        alert('Geçersiz konum verisi alındı. Lütfen tekrar deneyin.');
+                        return;
+                    }
+                    
+                    // Form oluştur ve POST gönder
+                    const form = document.createElement('form');
+                    form.method = 'post';
+                    form.action = '/?handler=LocationWeather';
+                    
+                    const latValue = lat.toFixed(6);
+                    const lonValue = lon.toFixed(6);
+                    
+                    const latInput = document.createElement('input');
+                    latInput.type = 'hidden';
+                    latInput.name = 'latitude';
+                    latInput.value = latValue;
+                    
+                    const lonInput = document.createElement('input');
+                    lonInput.type = 'hidden';
+                    lonInput.name = 'longitude';
+                    lonInput.value = lonValue;
+                    
+                    // CSRF token ekle
+                    const tokenElement = document.querySelector('input[name="__RequestVerificationToken"]');
+                    if (tokenElement) {
+                        const tokenInput = document.createElement('input');
+                        tokenInput.type = 'hidden';
+                        tokenInput.name = '__RequestVerificationToken';
+                        tokenInput.value = tokenElement.value;
+                        form.appendChild(tokenInput);
+                    }
+                    
+                    form.appendChild(latInput);
+                    form.appendChild(lonInput);
+                    
+                    document.body.appendChild(form);
+                    form.submit();
+                    
+                }, function(error) {
+                    // Butonu eski durumuna getir
+                    button.innerHTML = originalText;
+                    button.disabled = false;
+                    
+                    console.error('❌ Manual geolocation error:', error);
+                    
+                    let errorMessage = 'Konum alınamadı: ';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMessage += "Konum izni reddedildi. Lütfen tarayıcı ayarlarından konum iznini açın.";
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMessage += "Konum bilgisi mevcut değil. GPS'in açık olduğundan emin olun.";
+                            break;
+                        case error.TIMEOUT:
+                            errorMessage += "Konum alma işlemi zaman aşımına uğradı. Lütfen tekrar deneyin.";
+                            break;
+                        default:
+                            errorMessage += "Bilinmeyen hata oluştu.";
+                            break;
+                    }
+                    alert(errorMessage);
+                }, {
+                    enableHighAccuracy: true,
+                    timeout: 15000,
+                    maximumAge: 30000
+                });
+            } else {
+                button.innerHTML = originalText;
+                button.disabled = false;
+                alert('❌ Tarayıcınız konum hizmetlerini desteklemiyor.');
+            }
+        }
+
+        function showLocationHelp() {
+            alert(`🔍 Konum İzni Nasıl Verilir?
+
+Chrome: Adres çubuğunun solundaki kilit simgesine tıklayın ve "Konum" ayarını "İzin ver" olarak değiştirin.
+
+Firefox: Adres çubuğunun solundaki kalkan simgesine tıklayın ve konum iznini etkinleştirin.
+
+Safari: Safari > Ayarlar > Web Siteleri > Konum sekmesinden bu siteye izin verin.
+
+Ayarları değiştirdikten sonra sayfayı yenileyin.`);
+        }
+    </script>
+}
