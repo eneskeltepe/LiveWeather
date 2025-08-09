@@ -64,7 +64,7 @@ namespace LiveWeather.Pages
             {
                 _logger.LogInformation($"Received coordinates: Latitude={latitude}, Longitude={longitude}");
                 
-                // ?? Koordinat düzeltme mantýðý ekle
+                // Koordinat düzeltme mantýðý ekle
                 double correctedLat = latitude;
                 double correctedLon = longitude;
                 

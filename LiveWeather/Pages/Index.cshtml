@@ -109,7 +109,7 @@
                                     Hissedilen: @Model.WeatherData.Current.FeelsLike°C
                                 </p>
                                 <small class="text-muted">
-                                    Son güncelleme: @Model.WeatherData.Current.LastUpdated.ToString("dd MMMM yyyy HH:mm", new System.Globalization.CultureInfo("tr-TR"))
+                                    Son güncelleme: <span id="lastUpdatedTime" data-utc-time="@Model.WeatherData.Current.LastUpdated.ToString("yyyy-MM-ddTHH:mm:ssZ")">@Model.WeatherData.Current.LastUpdated.ToString("dd MMMM yyyy HH:mm", new System.Globalization.CultureInfo("tr-TR"))</span>
                                 </small>
                             </div>
                             <div class="col-md-4">
@@ -671,6 +671,392 @@ Firefox: Adres çubuğunun solundaki kalkan simgesine tıklayın ve konum iznini
 Safari: Safari > Ayarlar > Web Siteleri > Konum sekmesinden bu siteye izin verin.
 
 Ayarları değiştirdikten sonra sayfayı yenileyin.`);
+        }
+
+        // 🕐 YENİ: UTC tarihlerini kullanıcının yerel saat dilimine çevir
+        document.addEventListener('DOMContentLoaded', function() {
+            convertUTCTimesToLocal();
+        });
+
+        function convertUTCTimesToLocal() {
+            // Son güncelleme tarihini kullanıcının yerel saat dilimine çevir
+            const lastUpdatedElement = document.getElementById('lastUpdatedTime');
+            if (lastUpdatedElement) {
+                const utcTimeString = lastUpdatedElement.getAttribute('data-utc-time');
+                if (utcTimeString) {
+                    try {
+                        const utcDate = new Date(utcTimeString);
+                        const localDate = new Date(utcDate.getTime());
+                        
+                        // Kullanıcının yerel saat diliminde formatla
+                        const options = {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            timeZoneName: 'short'
+                        };
+                        
+                        const localizedDate = localDate.toLocaleDateString('tr-TR', options);
+                        lastUpdatedElement.textContent = localizedDate;
+                        
+                        console.log('🕐 Time converted from UTC to local:', {
+                            utc: utcTimeString,
+                            local: localizedDate,
+                            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+                        });
+                    } catch (error) {
+                        console.error('❌ Error converting time to local:', error);
+                    }
+                }
+            }
+            
+            // Saatlik tahmin tablosundaki saatleri de kullanıcının saat dilimine çevir
+            convertHourlyForecastTimes();
+        }
+
+        function convertHourlyForecastTimes() {
+            // Saatlik tahmin tablosundaki saatleri kullanıcının yerel saat dilimine çevir
+            const hourlyRows = document.querySelectorAll('.table tbody tr');
+            hourlyRows.forEach(row => {
+                const timeCell = row.querySelector('td:first-child strong');
+                if (timeCell && timeCell.textContent.includes(':')) {
+                    try {
+                        // Mevcut saat formatını al (HH:mm)
+                        const timeText = timeCell.textContent.trim();
+                        
+                        // Bugünün tarihiyle birleştir ve UTC olarak yorumla
+                        const today = new Date().toISOString().split('T')[0];
+                        const utcDateString = `${today}T${timeText}:00Z`;
+                        const utcDate = new Date(utcDateString);
+                        
+                        // Yerel saate çevir
+                        const localTime = utcDate.toLocaleTimeString('tr-TR', {
+                            hour: '2-digit',
+                            minute: '2-digit'
+                        });
+                        
+                        timeCell.textContent = localTime;
+                    } catch (error) {
+                        console.warn('⚠️ Could not convert hourly time:', error);
+                    }
+                }
+            });
+        }
+
+        // Sayfa yüklendiğinde otomatik konum tespiti başlat
+        document.addEventListener('DOMContentLoaded', function() {
+            // Eğer sayfa yenilenme sonucu verisi varsa otomatik konum tespiti yapma
+            @if (Model.WeatherData?.Current != null)
+            {
+                <text>console.log('🌍 Weather data already loaded, skipping auto location detection');</text>
+            }
+            else
+            {
+                <text>
+                setTimeout(function() {
+                    checkLocationPermissionAndLoad();
+                }, 500);
+                </text>
+            }
+        });
+
+        function checkLocationPermissionAndLoad() {
+            if (!navigator.geolocation) {
+                console.log('❌ Geolocation not supported');
+                document.getElementById('locationPermissionAlert').style.display = 'block';
+                return;
+            }
+
+            // İlk olarak izin durumunu kontrol et
+            navigator.permissions.query({name: 'geolocation'}).then(function(result) {
+                if (result.state === 'granted') {
+                    console.log('✅ Location permission already granted');
+                    document.getElementById('loadingState').style.display = 'block';
+                    autoGetCurrentLocation();
+                } else if (result.state === 'denied') {
+                    console.log('❌ Location permission denied');
+                    document.getElementById('locationDeniedAlert').style.display = 'block';
+                } else {
+                    console.log('❓ Location permission prompt needed');
+                    document.getElementById('locationPermissionAlert').style.display = 'block';
+                }
+            }).catch(function(error) {
+                // Eski tarayıcılar için fallback
+                console.log('⚠️ Permission API not supported, showing permission request');
+                document.getElementById('locationPermissionAlert').style.display = 'block';
+            });
+        }
+
+        function requestLocationPermission() {
+            document.getElementById('locationPermissionAlert').style.display = 'none';
+            document.getElementById('loadingState').style.display = 'block';
+            autoGetCurrentLocation();
+        }
+
+        function dismissLocationAlert() {
+            document.getElementById('locationPermissionAlert').style.display = 'none';
+            // İstanbul'u varsayılan olarak yükle
+            loadDefaultCity();
+        }
+
+        function loadDefaultCity() {
+            const form = document.createElement('form');
+            form.method = 'post';
+            form.action = '/';
+            
+            const cityInput = document.createElement('input');
+            cityInput.type = 'hidden';
+            cityInput.name = 'SearchCity';
+            cityInput.value = 'Istanbul';
+            
+            const tokenElement = document.querySelector('input[name="__RequestVerificationToken"]');
+            if (tokenElement) {
+                const tokenInput = document.createElement('input');
+                tokenInput.type = 'hidden';
+                tokenInput.name = '__RequestVerificationToken';
+                tokenInput.value = tokenElement.value;
+                form.appendChild(tokenInput);
+            }
+            
+            form.appendChild(cityInput);
+            document.body.appendChild(form);
+            form.submit();
+        }
+
+        function autoGetCurrentLocation() {
+            navigator.geolocation.getCurrentPosition(function(position) {
+                const lat = position.coords.latitude;
+                const lon = position.coords.longitude;
+                
+                console.log('🌍 Auto-detected coordinates:', lat, lon);
+                
+                // Form oluştur ve POST gönder
+                const form = document.createElement('form');
+                form.method = 'post';
+                form.action = '/?handler=LocationWeather';
+                
+                const latValue = lat.toFixed(6);
+                const lonValue = lon.toFixed(6);
+                
+                const latInput = document.createElement('input');
+                latInput.type = 'hidden';
+                latInput.name = 'latitude';
+                latInput.value = latValue;
+                
+                const lonInput = document.createElement('input');
+                lonInput.type = 'hidden';
+                lonInput.name = 'longitude';
+                lonInput.value = lonValue;
+                
+                const tokenElement = document.querySelector('input[name="__RequestVerificationToken"]');
+                if (tokenElement) {
+                    const tokenInput = document.createElement('input');
+                    tokenInput.type = 'hidden';
+                    tokenInput.name = '__RequestVerificationToken';
+                    tokenInput.value = tokenElement.value;
+                    form.appendChild(tokenInput);
+                }
+                
+                form.appendChild(latInput);
+                form.appendChild(lonInput);
+                
+                document.body.appendChild(form);
+                form.submit();
+                
+            }, function(error) {
+                document.getElementById('loadingState').style.display = 'none';
+                
+                if (error.code === error.PERMISSION_DENIED) {
+                    document.getElementById('locationDeniedAlert').style.display = 'block';
+                } else {
+                    document.getElementById('locationPermissionAlert').style.display = 'block';
+                }
+                
+                console.error('❌ Auto geolocation failed:', error);
+            }, {
+                enableHighAccuracy: false, // İlk yükleme için hızlı olsun
+                timeout: 8000,
+                maximumAge: 300000 // 5 dakika cache
+            });
+        }
+
+        function getCurrentLocation() {
+            const button = document.querySelector('[onclick="getCurrentLocation()"]');
+            const originalText = button.innerHTML;
+            
+            // Butonu loading durumuna getir
+            button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Konum Alınıyor...';
+            button.disabled = true;
+            
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    
+                    console.log('🌍 Manual coordinates:', lat, lon);
+                    
+                    // Koordinat geçerliliğini kontrol et
+                    if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+                        console.error('❌ Invalid coordinates:', lat, lon);
+                        button.innerHTML = originalText;
+                        button.disabled = false;
+                        alert('Geçersiz konum verisi alındı. Lütfen tekrar deneyin.');
+                        return;
+                    }
+                    
+                    // Form oluştur ve POST gönder
+                    const form = document.createElement('form');
+                    form.method = 'post';
+                    form.action = '/?handler=LocationWeather';
+                    
+                    const latValue = lat.toFixed(6);
+                    const lonValue = lon.toFixed(6);
+                    
+                    const latInput = document.createElement('input');
+                    latInput.type = 'hidden';
+                    latInput.name = 'latitude';
+                    latInput.value = latValue;
+                    
+                    const lonInput = document.createElement('input');
+                    lonInput.type = 'hidden';
+                    lonInput.name = 'longitude';
+                    lonInput.value = lonValue;
+                    
+                    // CSRF token ekle
+                    const tokenElement = document.querySelector('input[name="__RequestVerificationToken"]');
+                    if (tokenElement) {
+                        const tokenInput = document.createElement('input');
+                        tokenInput.type = 'hidden';
+                        tokenInput.name = '__RequestVerificationToken';
+                        tokenInput.value = tokenElement.value;
+                        form.appendChild(tokenInput);
+                    }
+                    
+                    form.appendChild(latInput);
+                    form.appendChild(lonInput);
+                    
+                    document.body.appendChild(form);
+                    form.submit();
+                    
+                }, function(error) {
+                    // Butonu eski durumuna getir
+                    button.innerHTML = originalText;
+                    button.disabled = false;
+                    
+                    console.error('❌ Manual geolocation error:', error);
+                    
+                    let errorMessage = 'Konum alınamadı: ';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMessage += "Konum izni reddedildi. Lütfen tarayıcı ayarlarından konum iznini açın.";
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMessage += "Konum bilgisi mevcut değil. GPS'in açık olduğundan emin olun.";
+                            break;
+                        case error.TIMEOUT:
+                            errorMessage += "Konum alma işlemi zaman aşımına uğradı. Lütfen tekrar deneyin.";
+                            break;
+                        default:
+                            errorMessage += "Bilinmeyen hata oluştu.";
+                            break;
+                    }
+                    alert(errorMessage);
+                }, {
+                    enableHighAccuracy: true,
+                    timeout: 15000,
+                    maximumAge: 30000
+                });
+            } else {
+                button.innerHTML = originalText;
+                button.disabled = false;
+                alert('❌ Tarayıcınız konum hizmetlerini desteklemiyor.');
+            }
+        }
+
+        function showLocationHelp() {
+            alert(`🔍 Konum İzni Nasıl Verilir?
+
+Chrome: Adres çubuğunun solundaki kilit simgesine tıklayın ve "Konum" ayarını "İzin ver" olarak değiştirin.
+
+Firefox: Adres çubuğunun solundaki kalkan simgesine tıklayın ve konum iznini etkinleştirin.
+
+Safari: Safari > Ayarlar > Web Siteleri > Konum sekmesinden bu siteye izin verin.
+
+Ayarları değiştirdikten sonra sayfayı yenileyin.`);
+        }
+
+        // 🕐 YENİ: UTC tarihlerini kullanıcının yerel saat dilimine çevir
+        document.addEventListener('DOMContentLoaded', function() {
+            convertUTCTimesToLocal();
+        });
+
+        function convertUTCTimesToLocal() {
+            // Son güncelleme tarihini kullanıcının yerel saat dilimine çevir
+            const lastUpdatedElement = document.getElementById('lastUpdatedTime');
+            if (lastUpdatedElement) {
+                const utcTimeString = lastUpdatedElement.getAttribute('data-utc-time');
+                if (utcTimeString) {
+                    try {
+                        const utcDate = new Date(utcTimeString);
+                        const localDate = new Date(utcDate.getTime());
+                        
+                        // Kullanıcının yerel saat diliminde formatla
+                        const options = {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            timeZoneName: 'short'
+                        };
+                        
+                        const localizedDate = localDate.toLocaleDateString('tr-TR', options);
+                        lastUpdatedElement.textContent = localizedDate;
+                        
+                        console.log('🕐 Time converted from UTC to local:', {
+                            utc: utcTimeString,
+                            local: localizedDate,
+                            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+                        });
+                    } catch (error) {
+                        console.error('❌ Error converting time to local:', error);
+                    }
+                }
+            }
+            
+            // Saatlik tahmin tablosundaki saatleri de kullanıcının saat dilimine çevir
+            convertHourlyForecastTimes();
+        }
+
+        function convertHourlyForecastTimes() {
+            // Saatlik tahmin tablosundaki saatleri kullanıcının yerel saat dilimine çevir
+            const hourlyRows = document.querySelectorAll('.table tbody tr');
+            hourlyRows.forEach(row => {
+                const timeCell = row.querySelector('td:first-child strong');
+                if (timeCell && timeCell.textContent.includes(':')) {
+                    try {
+                        // Mevcut saat formatını al (HH:mm)
+                        const timeText = timeCell.textContent.trim();
+                        
+                        // Bugünün tarihiyle birleştir ve UTC olarak yorumla
+                        const today = new Date().toISOString().split('T')[0];
+                        const utcDateString = `${today}T${timeText}:00Z`;
+                        const utcDate = new Date(utcDateString);
+                        
+                        // Yerel saate çevir
+                        const localTime = utcDate.toLocaleTimeString('tr-TR', {
+                            hour: '2-digit',
+                            minute: '2-digit'
+                        });
+                        
+                        timeCell.textContent = localTime;
+                    } catch (error) {
+                        console.warn('⚠️ Could not convert hourly time:', error);
+                    }
+                }
+            });
         }
     </script>
 }

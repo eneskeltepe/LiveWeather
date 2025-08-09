@@ -29,7 +29,7 @@ namespace LiveWeather.Models
         public int ChanceOfRain { get; set; }
     }
 
-    // ? YENÝ: Saatlik hava durumu verisi
+    // YENÝ: Saatlik hava durumu verisi
     public class HourlyWeather
     {
         public DateTime DateTime { get; set; }
@@ -42,7 +42,7 @@ namespace LiveWeather.Models
         public string? Icon { get; set; }
     }
 
-    // ? YENÝ: UV Index verisi
+    // YENÝ: UV Index verisi
     public class UVData
     {
         public double UVIndex { get; set; }
@@ -52,7 +52,7 @@ namespace LiveWeather.Models
         public string UVColor { get; set; } = string.Empty;
     }
 
-    // ? YENÝ: Hava kalitesi verisi
+    // YENÝ: Hava kalitesi verisi
     public class AirQualityData
     {
         public int AQI { get; set; } // Air Quality Index
@@ -73,12 +73,12 @@ namespace LiveWeather.Models
     {
         public WeatherData? Current { get; set; }
         public List<WeatherForecast>? Forecast { get; set; }
-        public List<HourlyWeather>? HourlyForecast { get; set; } // ? YENÝ
-        public UVData? UVIndex { get; set; } // ? YENÝ
-        public AirQualityData? AirQuality { get; set; } // ? YENÝ
+        public List<HourlyWeather>? HourlyForecast { get; set; } // YENÝ
+        public UVData? UVIndex { get; set; } // YENÝ
+        public AirQualityData? AirQuality { get; set; } // YENÝ
     }
 
-    // ? YENÝ: UV Index API response
+    // YENÝ: UV Index API response
     public class UVResponse
     {
         [JsonPropertyName("value")]
@@ -88,7 +88,7 @@ namespace LiveWeather.Models
         public string? DateISO { get; set; }
     }
 
-    // ? YENÝ: Air Quality API response
+    // YENÝ: Air Quality API response
     public class AirQualityResponse
     {
         [JsonPropertyName("list")]
