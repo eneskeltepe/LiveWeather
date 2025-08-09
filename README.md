@@ -1,5 +1,7 @@
 # LiveWeather - Canlı Hava Durumu
 
+🌐 **[Canlı Demo - LiveWeather Uygulamasını Deneyin](https://liveweather-fybdg0fzdzcphvdd.italynorth-01.azurewebsites.net/)**
+
 LiveWeather, ASP.NET Core ile geliştirilmiş bir hava durumu uygulamasıdır. OpenWeatherMap API'sini kullanarak gerçek zamanlı hava durumu bilgileri, UV indeksi ve hava kalitesi verilerini sunar.
 
 ## Özellikler

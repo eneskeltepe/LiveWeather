@@ -420,3 +420,16 @@ appsettings.*.json
 
 # User secrets
 secrets.json
+
+# Azure Deployment Files (Azure publish profiles contain sensitive info)
+Properties/PublishProfiles/
+Properties/ServiceDependencies/
+Properties\PublishProfiles\
+Properties\ServiceDependencies\
+**/Properties/PublishProfiles/
+**/Properties/ServiceDependencies/
+**/profile.arm.json
+*.pubxml
+*.pubxml.user
+*.azurePubxml
+*.azurePubxml.user
